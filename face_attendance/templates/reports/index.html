@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block page_title %}<span>Reports</span><small>Attendance analytics & exports</small>{% endblock %}
+
+{% block content %}
+<!-- Report Type Tabs -->
+<div style="display:flex;gap:8px;margin-bottom:20px;border-bottom:1px solid var(--border);padding-bottom:0;">
+  {% for tab in ['Daily', 'Weekly', 'Monthly'] %}
+  <button class="tab-btn" id="tab{{ tab }}" onclick="showTab('{{ tab }}')"
+          style="padding:10px 20px;background:none;border:none;cursor:pointer;font-family:var(--font-display);font-size:14px;font-weight:600;color:var(--text-muted);border-bottom:2px solid transparent;margin-bottom:-1px;transition:all 0.2s;">
+    {{ tab }}
+  </button>
+  {% endfor %}
+</div>
+
+<!-- Daily Report -->
+<div id="panelDaily">
+  <div class="filter-bar" style="margin-bottom:16px;">
+    <div class="filter-group" style="max-width:200px;">
+      <label>Date</label>
+      <input type="date" id="dailyDate" class="form-control" value="">
+    </div>
+    <div style="align-self:flex-end;">
+      <button class="btn btn-primary" onclick="loadDaily()">
+        <i class="fa-solid fa-chart-bar"></i> Generate
+      </button>
+    </div>
+  </div>
+
+  <div id="dailyResults" style="display:none;">
+    <div class="stats-grid" style="margin-bottom:20px;">
+      <div class="stat-card blue">
+        <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+        <div class="stat-info">
+          <div class="stat-value" id="dTotal">—</div>
+          <div class="stat-label">Total Employees</div>
+        </div>
+      </div>
+      <div class="stat-card teal">
+        <div class="stat-icon"><i class="fa-solid fa-calendar-check"></i></div>
+        <div class="stat-info">
+          <div class="stat-value" id="dPresent">—</div>
+          <div class="stat-label">Present</div>
+        </div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-icon"><i class="fa-solid fa-user-xmark"></i></div>
+        <div class="stat-info">
+          <div class="stat-value" id="dAbsent">—</div>
+          <div class="stat-label">Absent</div>
+        </div>
+      </div>
+      <div class="stat-card amber">
+        <div class="stat-icon"><i class="fa-solid fa-clock"></i></div>
+        <div class="stat-info">
+          <div class="stat-value" id="dLate">—</div>
+          <div class="stat-label">Late</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:0;">
+      <div style="padding:16px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);">
+        <div class="card-title">Detail Records</div>
+        <a id="dailyCsvLink" href="#" class="btn btn-secondary btn-sm">
+          <i class="fa-solid fa-download"></i> Export CSV
+        </a>
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr><th>Employee</th><th>Check In</th><th>Check Out</th><th>Hours</th><th>Status</th></tr>
+          </thead>
+          <tbody id="dailyTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Weekly Report -->
+<div id="panelWeekly" style="display:none;">
+  <div class="filter-bar" style="margin-bottom:16px;">
+    <div class="filter-group" style="max-width:200px;">
+      <label>Any date in target week</label>
+      <input type="date" id="weeklyDate" class="form-control" value="">
+    </div>
+    <div style="align-self:flex-end;">
+      <button class="btn btn-primary" onclick="loadWeekly()">
+        <i class="fa-solid fa-chart-bar"></i> Generate
+      </button>
+    </div>
+  </div>
+
+  <div id="weeklyResults" style="display:none;">
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-title" style="margin-bottom:12px;">Week Summary — <span id="weekRange"></span></div>
+      <div class="chart-container"><canvas id="weeklyReportChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Monthly Report -->
+<div id="panelMonthly" style="display:none;">
+  <div class="filter-bar" style="margin-bottom:16px;">
+    <div class="filter-group" style="max-width:140px;">
+      <label>Year</label>
+      <select id="monthlyYear" class="form-control"></select>
+    </div>
+    <div class="filter-group" style="max-width:160px;">
+      <label>Month</label>
+      <select id="monthlyMonth" class="form-control">
+        {% for m in range(1,13) %}
+        <option value="{{ m }}">{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1] }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="align-self:flex-end;display:flex;gap:8px;">
+      <button class="btn btn-primary" onclick="loadMonthly()"><i class="fa-solid fa-chart-bar"></i> Generate</button>
+      <a id="monthlyExcelLink" href="#" class="btn btn-secondary btn-sm"><i class="fa-solid fa-file-excel"></i> Excel</a>
+      <a id="monthlyCsvLink"   href="#" class="btn btn-secondary btn-sm"><i class="fa-solid fa-file-csv"></i> CSV</a>
+    </div>
+  </div>
+
+  <div id="monthlyResults" style="display:none;">
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-title" style="margin-bottom:12px;">Attendance Rate by Employee</div>
+      <div class="chart-container" style="height:300px;"><canvas id="monthlyReportChart"></canvas></div>
+    </div>
+
+    <div class="card" style="padding:0;">
+      <div style="padding:16px 20px;border-bottom:1px solid var(--border);">
+        <div class="card-title">Monthly Summary Table</div>
+        <div class="card-subtitle" id="monthlyWorkingDays"></div>
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr><th>Employee</th><th>Department</th><th>Present</th><th>Absent</th><th>Late</th><th>Rate</th></tr>
+          </thead>
+          <tbody id="monthlyTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+// ── Tab management ────────────────────────────
+let activeTab = 'Daily';
+function showTab(tab) {
+  ['Daily','Weekly','Monthly'].forEach(t => {
+    document.getElementById('panel'+t).style.display = (t===tab) ? 'block' : 'none';
+    const btn = document.getElementById('tab'+t);
+    btn.style.color    = t===tab ? 'var(--teal)' : 'var(--text-muted)';
+    btn.style.borderBottomColor = t===tab ? 'var(--teal)' : 'transparent';
+  });
+  activeTab = tab;
+}
+
+// Init date defaults & year dropdown
+window.addEventListener('DOMContentLoaded', () => {
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('dailyDate').value   = today;
+  document.getElementById('weeklyDate').value  = today;
+
+  const now = new Date();
+  document.getElementById('monthlyMonth').value = now.getMonth() + 1;
+  const yearSel = document.getElementById('monthlyYear');
+  for (let y = now.getFullYear(); y >= now.getFullYear()-5; y--) {
+    yearSel.add(new Option(y, y));
+  }
+
+  showTab('Daily');
+  loadDaily();
+});
+
+// ── Daily ─────────────────────────────────────
+let weeklyChartInst = null, monthlyChartInst = null;
+
+async function loadDaily() {
+  const date = document.getElementById('dailyDate').value;
+  const resp = await fetch(`/reports/api/daily?date=${date}`);
+  const d    = await resp.json();
+
+  document.getElementById('dTotal').textContent   = d.total;
+  document.getElementById('dPresent').textContent = d.present;
+  document.getElementById('dAbsent').textContent  = d.absent;
+  document.getElementById('dLate').textContent    = d.late;
+
+  const tbody = document.getElementById('dailyTable');
+  tbody.innerHTML = d.records.length === 0
+    ? '<tr><td colspan="5" style="text-align:center;padding:30px;color:var(--text-muted);">No records</td></tr>'
+    : d.records.map(r => `
+      <tr>
+        <td><div style="font-weight:600;font-size:13px;">${r.employee_name}</div>
+            <div style="font-size:11px;color:var(--text-muted);">${r.emp_id}</div></td>
+        <td style="font-size:13px;color:${r.is_late?'var(--amber)':'var(--teal)'};">${r.check_in}</td>
+        <td style="font-size:13px;color:var(--text-muted);">${r.check_out}</td>
+        <td style="font-size:13px;">${r.duration_hours ? r.duration_hours+' hrs' : '—'}</td>
+        <td>${statusBadge(r.status)}</td>
+      </tr>`).join('');
+
+  document.getElementById('dailyCsvLink').href = `/reports/export/monthly/csv?year=${date.split('-')[0]}&month=${date.split('-')[1]}`;
+  document.getElementById('dailyResults').style.display = 'block';
+}
+
+// ── Weekly ────────────────────────────────────
+async function loadWeekly() {
+  const date = document.getElementById('weeklyDate').value;
+  const resp = await fetch(`/reports/api/weekly?date=${date}`);
+  const d    = await resp.json();
+
+  document.getElementById('weekRange').textContent = `${d.week_start} to ${d.week_end}`;
+
+  if (weeklyChartInst) weeklyChartInst.destroy();
+  weeklyChartInst = initBarChart('weeklyReportChart',
+    d.days.map(x => x.label),
+    d.days.map(x => x.present),
+    d.days.map(x => x.absent)
+  );
+
+  document.getElementById('weeklyResults').style.display = 'block';
+}
+
+// ── Monthly ───────────────────────────────────
+async function loadMonthly() {
+  const year  = document.getElementById('monthlyYear').value;
+  const month = document.getElementById('monthlyMonth').value;
+  const resp  = await fetch(`/reports/api/monthly?year=${year}&month=${month}`);
+  const d     = await resp.json();
+
+  document.getElementById('monthlyWorkingDays').textContent = `Working days: ${d.total_working_days}`;
+
+  const tbody = document.getElementById('monthlyTable');
+  tbody.innerHTML = d.rows.map(r => `
+    <tr>
+      <td><div style="font-weight:600;font-size:13px;">${r.name}</div>
+          <div style="font-size:11px;color:var(--text-muted);">${r.emp_id}</div></td>
+      <td style="font-size:13px;color:var(--text-secondary);">${r.department}</td>
+      <td style="color:var(--teal);font-weight:600;">${r.present}</td>
+      <td style="color:var(--red);font-weight:600;">${r.absent}</td>
+      <td style="color:var(--amber);font-weight:600;">${r.late}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="flex:1;height:6px;background:var(--bg-elevated);border-radius:3px;">
+            <div style="width:${r.attendance_pct}%;height:100%;background:${r.attendance_pct>=80?'var(--teal)':r.attendance_pct>=60?'var(--amber)':'var(--red)'};border-radius:3px;"></div>
+          </div>
+          <span style="font-size:12px;font-weight:700;min-width:38px;">${r.attendance_pct}%</span>
+        </div>
+      </td>
+    </tr>`).join('');
+
+  if (monthlyChartInst) monthlyChartInst.destroy();
+  monthlyChartInst = initHorizontalBarChart('monthlyReportChart',
+    d.rows.slice(0,15).map(r => r.name),
+    d.rows.slice(0,15).map(r => r.attendance_pct)
+  );
+
+  document.getElementById('monthlyExcelLink').href = `/reports/export/monthly/excel?year=${year}&month=${month}`;
+  document.getElementById('monthlyCsvLink').href   = `/reports/export/monthly/csv?year=${year}&month=${month}`;
+  document.getElementById('monthlyResults').style.display = 'block';
+}
+
+function statusBadge(s) {
+  const map = { Present:'badge-present', Late:'badge-late', Absent:'badge-absent' };
+  return `<span class="badge ${map[s]||'badge-employee'}">${s}</span>`;
+}
+</script>
+{% endblock %}

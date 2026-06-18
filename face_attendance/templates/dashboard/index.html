@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block page_title %}
+  <span>Dashboard</span>
+  <small>{{ today.strftime('%A, %B %d %Y') }}</small>
+{% endblock %}
+
+{% block content %}
+<!-- ── Stat Cards ──────────────────────────────── -->
+<div class="stats-grid">
+  <div class="stat-card teal">
+    <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+    <div class="stat-info">
+      <div class="stat-value" id="statTotal">{{ stats.total_employees }}</div>
+      <div class="stat-label">Total Employees</div>
+    </div>
+  </div>
+
+  <div class="stat-card blue">
+    <div class="stat-icon"><i class="fa-solid fa-calendar-check"></i></div>
+    <div class="stat-info">
+      <div class="stat-value" id="statPresent">{{ stats.today_present }}</div>
+      <div class="stat-label">Present Today</div>
+      <div class="stat-change up">
+        <i class="fa-solid fa-arrow-up"></i>
+        {{ ((stats.today_present / stats.total_employees * 100) | round(0) | int) if stats.total_employees else 0 }}% attendance rate
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-card red">
+    <div class="stat-icon"><i class="fa-solid fa-user-xmark"></i></div>
+    <div class="stat-info">
+      <div class="stat-value" id="statAbsent">{{ stats.today_absent }}</div>
+      <div class="stat-label">Absent Today</div>
+    </div>
+  </div>
+
+  <div class="stat-card amber">
+    <div class="stat-icon"><i class="fa-solid fa-clock"></i></div>
+    <div class="stat-info">
+      <div class="stat-value" id="statLate">{{ stats.today_late }}</div>
+      <div class="stat-label">Late Arrivals</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Charts Row ─────────────────────────────── -->
+<div class="grid-2" style="margin-bottom:24px;">
+  <div class="card fade-in">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+      <div>
+        <div class="card-title">Weekly Attendance</div>
+        <div class="card-subtitle">Last 7 days overview</div>
+      </div>
+      <div style="display:flex;gap:12px;font-size:12px;color:var(--text-muted);">
+        <span><span style="color:var(--teal);">●</span> Present</span>
+        <span><span style="color:var(--amber);">●</span> Late</span>
+        <span><span style="color:var(--red);">●</span> Absent</span>
+      </div>
+    </div>
+    <div class="chart-container">
+      <canvas id="weeklyChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card fade-in">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+      <div>
+        <div class="card-title">Monthly Trend</div>
+        <div class="card-subtitle">Week-by-week this month</div>
+      </div>
+    </div>
+    <div class="chart-container">
+      <canvas id="monthlyChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ── Bottom Row ─────────────────────────────── -->
+<div class="grid-2">
+  <!-- Recent Activity -->
+  <div class="card fade-in">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+      <div class="card-title">Recent Check-ins</div>
+      <a href="{{ url_for('attendance.list_attendance') }}" class="btn btn-secondary btn-sm">View All</a>
+    </div>
+
+    {% if stats.recent_activity %}
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      {% for record in stats.recent_activity %}
+      <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--bg-elevated);border-radius:var(--radius-sm);border:1px solid var(--border);">
+        <div style="width:36px;height:36px;background:var(--teal-dim);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--teal);font-weight:700;font-size:14px;flex-shrink:0;">
+          {{ record.employee_name[0] if record.employee_name else '?' }}
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ record.employee_name }}</div>
+          <div style="font-size:11px;color:var(--text-muted);">{{ record.emp_id }} · {{ record.department }}</div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;">
+          <div style="font-size:12px;font-weight:600;color:var(--teal);">{{ record.check_in }}</div>
+          {% if record.is_late %}
+          <span class="badge badge-late" style="font-size:9px;">Late</span>
+          {% else %}
+          <span class="badge badge-present" style="font-size:9px;">On Time</span>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding:30px 20px;">
+      <div class="icon">📋</div>
+      <h3>No check-ins yet today</h3>
+      <p>Attendance records will appear here as employees check in.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Quick Actions -->
+  <div class="card fade-in">
+    <div class="card-title" style="margin-bottom:16px;">Quick Actions</div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <a href="{{ url_for('face.mark_page') }}" class="btn btn-primary" style="justify-content:flex-start;padding:14px 16px;">
+        <i class="fa-solid fa-camera" style="width:20px;"></i>
+        <div>
+          <div style="font-size:14px;">Mark Attendance</div>
+          <div style="font-size:11px;opacity:0.7;font-weight:400;">Use face recognition</div>
+        </div>
+      </a>
+
+      <a href="{{ url_for('attendance.list_attendance') }}" class="btn btn-secondary" style="justify-content:flex-start;padding:14px 16px;">
+        <i class="fa-solid fa-table-list" style="width:20px;"></i>
+        <div>
+          <div style="font-size:14px;">View Attendance</div>
+          <div style="font-size:11px;opacity:0.7;font-weight:400;">Filter & export records</div>
+        </div>
+      </a>
+
+      {% if current_user.is_admin %}
+      <a href="{{ url_for('employees.list_employees') }}" class="btn btn-secondary" style="justify-content:flex-start;padding:14px 16px;">
+        <i class="fa-solid fa-users" style="width:20px;"></i>
+        <div>
+          <div style="font-size:14px;">Manage Employees</div>
+          <div style="font-size:11px;opacity:0.7;font-weight:400;">Add, edit, remove staff</div>
+        </div>
+      </a>
+
+      <a href="{{ url_for('face.register_page') }}" class="btn btn-secondary" style="justify-content:flex-start;padding:14px 16px;">
+        <i class="fa-solid fa-id-card" style="width:20px;"></i>
+        <div>
+          <div style="font-size:14px;">Register Face</div>
+          <div style="font-size:11px;opacity:0.7;font-weight:400;">Enroll employee biometrics</div>
+        </div>
+      </a>
+
+      <a href="{{ url_for('reports.index') }}" class="btn btn-secondary" style="justify-content:flex-start;padding:14px 16px;">
+        <i class="fa-solid fa-chart-bar" style="width:20px;"></i>
+        <div>
+          <div style="font-size:14px;">Generate Reports</div>
+          <div style="font-size:11px;opacity:0.7;font-weight:400;">Daily, weekly, monthly</div>
+        </div>
+      </a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  initDashboardCharts();
+</script>
+{% endblock %}

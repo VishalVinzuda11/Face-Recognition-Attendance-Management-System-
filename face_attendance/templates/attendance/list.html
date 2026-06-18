@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Attendance{% endblock %}
+
+{% block page_title %}
+  <span>Attendance Records</span>
+  <small>View, filter & export attendance data</small>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>Attendance Records</h2>
+    <p>{{ records.total }} records found</p>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <a href="{{ url_for('attendance.export_csv_view', date_from=date_from, date_to=date_to, employee=emp_search) }}"
+       class="btn btn-secondary btn-sm">
+      <i class="fa-solid fa-file-csv"></i> Export CSV
+    </a>
+    <a href="{{ url_for('attendance.export_excel_view', date_from=date_from, date_to=date_to, employee=emp_search) }}"
+       class="btn btn-secondary btn-sm">
+      <i class="fa-solid fa-file-excel"></i> Export Excel
+    </a>
+  </div>
+</div>
+
+<!-- Filters -->
+<form class="filter-bar" method="GET">
+  <div class="filter-group" style="max-width:160px;">
+    <label>From Date</label>
+    <input type="date" name="date_from" class="form-control" value="{{ date_from }}">
+  </div>
+  <div class="filter-group" style="max-width:160px;">
+    <label>To Date</label>
+    <input type="date" name="date_to" class="form-control" value="{{ date_to }}">
+  </div>
+  {% if current_user.is_admin %}
+  <div class="filter-group">
+    <label>Employee</label>
+    <input type="text" name="employee" class="form-control" value="{{ emp_search }}" placeholder="Search name...">
+  </div>
+  {% endif %}
+  <div class="filter-group" style="max-width:160px;">
+    <label>Status</label>
+    <select name="status" class="form-control">
+      <option value="">All statuses</option>
+      {% for s in ['Present','Late','Absent','Half-Day','On Leave'] %}
+      <option value="{{ s }}" {% if s == status_filter %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div style="display:flex;gap:8px;align-items:flex-end;">
+    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i> Filter</button>
+    <a href="{{ url_for('attendance.list_attendance') }}" class="btn btn-secondary">Reset</a>
+  </div>
+</form>
+
+<!-- Table -->
+<div class="card" style="padding:0;">
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Date</th>
+          <th>Check In</th>
+          <th>Check Out</th>
+          <th>Hours</th>
+          <th>Status</th>
+          <th>Method</th>
+          {% if current_user.is_admin %}<th>Actions</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for record in records.items %}
+        <tr>
+          <td>
+            <div style="font-weight:600;font-size:13px;">{{ record.employee.user.full_name }}</div>
+            <div style="font-size:11px;color:var(--text-muted);">{{ record.employee.emp_id }}</div>
+          </td>
+          <td style="font-size:13px;white-space:nowrap;">
+            {{ record.date.strftime('%b %d, %Y') }}
+          </td>
+          <td>
+            <span style="font-size:13px;font-weight:600;{% if record.is_late %}color:var(--amber);{% else %}color:var(--teal);{% endif %}">
+              {{ record.check_in_str }}
+            </span>
+          </td>
+          <td style="font-size:13px;color:var(--text-secondary);">{{ record.check_out_str }}</td>
+          <td style="font-size:13px;color:var(--text-muted);">
+            {{ record.duration_hours ~ ' hrs' if record.duration_hours else '—' }}
+          </td>
+          <td>
+            {% if record.status == 'Present' %}
+              <span class="badge badge-present">Present</span>
+            {% elif record.status == 'Late' %}
+              <span class="badge badge-late">Late</span>
+            {% elif record.status == 'Absent' %}
+              <span class="badge badge-absent">Absent</span>
+            {% else %}
+              <span class="badge badge-employee">{{ record.status }}</span>
+            {% endif %}
+          </td>
+          <td>
+            <span style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;">
+              {% if record.method == 'face' %}
+                <i class="fa-solid fa-camera"></i> Face
+              {% else %}
+                <i class="fa-solid fa-pen"></i> Manual
+              {% endif %}
+            </span>
+          </td>
+          {% if current_user.is_admin %}
+          <td>
+            <div style="display:flex;gap:6px;">
+              <a href="{{ url_for('attendance.edit_record', record_id=record.id) }}"
+                 class="btn btn-secondary btn-sm" data-tooltip="Edit">
+                <i class="fa-solid fa-pen"></i>
+              </a>
+              <form method="POST" action="{{ url_for('attendance.delete_record', record_id=record.id) }}"
+                    onsubmit="return confirm('Delete this record?')">
+                <button class="btn btn-danger btn-sm"><i class="fa-solid fa-trash"></i></button>
+              </form>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8">
+            <div class="empty-state">
+              <div class="icon">📅</div>
+              <h3>No records found</h3>
+              <p>Try adjusting the date range or filters.</p>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if records.pages > 1 %}
+  <div style="padding:16px 20px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border);">
+    <div style="font-size:13px;color:var(--text-muted);">
+      Page {{ records.page }} of {{ records.pages }} · {{ records.total }} records
+    </div>
+    <div class="pagination">
+      {% if records.has_prev %}
+      <a href="{{ url_for('attendance.list_attendance', page=records.prev_num, date_from=date_from, date_to=date_to, employee=emp_search, status=status_filter) }}" class="page-btn">‹</a>
+      {% endif %}
+      {% for p in records.iter_pages() %}
+        {% if p %}
+        <a href="{{ url_for('attendance.list_attendance', page=p, date_from=date_from, date_to=date_to, employee=emp_search, status=status_filter) }}"
+           class="page-btn {% if p == records.page %}active{% endif %}">{{ p }}</a>
+        {% else %}
+        <span class="page-btn" style="cursor:default;">…</span>
+        {% endif %}
+      {% endfor %}
+      {% if records.has_next %}
+      <a href="{{ url_for('attendance.list_attendance', page=records.next_num, date_from=date_from, date_to=date_to, employee=emp_search, status=status_filter) }}" class="page-btn">›</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

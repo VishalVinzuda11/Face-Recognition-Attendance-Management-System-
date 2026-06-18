@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Edit Attendance{% endblock %}
+{% block page_title %}<span>Edit Attendance</span><small>Manual correction</small>{% endblock %}
+
+{% block content %}
+<div style="max-width:560px;margin:0 auto;">
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+      <div style="width:44px;height:44px;background:var(--amber-dim);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;color:var(--amber);font-size:20px;">
+        <i class="fa-solid fa-pen-to-square"></i>
+      </div>
+      <div>
+        <div class="card-title">Manual Correction</div>
+        <div class="card-subtitle">{{ record.employee.user.full_name }} · {{ record.date }}</div>
+      </div>
+    </div>
+
+    <form method="POST">
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Check In</label>
+          <input type="datetime-local" name="check_in" class="form-control"
+                 value="{{ record.check_in.strftime('%Y-%m-%dT%H:%M') if record.check_in else '' }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Check Out</label>
+          <input type="datetime-local" name="check_out" class="form-control"
+                 value="{{ record.check_out.strftime('%Y-%m-%dT%H:%M') if record.check_out else '' }}">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select name="status" class="form-control">
+          {% for s in ['Present', 'Late', 'Absent', 'Half-Day', 'On Leave'] %}
+          <option value="{{ s }}" {% if s == record.status %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Notes (reason for correction)</label>
+        <textarea name="notes" class="form-control" rows="3"
+                  placeholder="Optional: explain the correction">{{ record.notes or '' }}</textarea>
+      </div>
+
+      <div class="divider"></div>
+      <div style="display:flex;gap:12px;justify-content:flex-end;">
+        <a href="{{ url_for('attendance.list_attendance') }}" class="btn btn-secondary">
+          <i class="fa-solid fa-xmark"></i> Cancel
+        </a>
+        <button type="submit" class="btn btn-warning">
+          <i class="fa-solid fa-floppy-disk"></i> Save Correction
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}FaceAttend{% endblock %} — Smart Attendance System</title>
+
+  <!-- Fonts & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+  {% block extra_head %}{% endblock %}
+</head>
+<body id="app-body">
+
+<div class="app-wrapper">
+  <!-- ── Sidebar ─────────────────────────────────── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">👁️</div>
+      <div class="brand-text">
+        <div>Face<span>Attend</span></div>
+        <div class="brand-sub">Smart Attendance System</div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Main</div>
+
+      <a href="{{ url_for('dashboard.index') }}"
+         class="nav-item {% if request.endpoint == 'dashboard.index' %}active{% endif %}">
+        <span class="icon"><i class="fa-solid fa-gauge-high"></i></span>
+        Dashboard
+      </a>
+
+      <a href="{{ url_for('face.mark_page') }}"
+         class="nav-item {% if request.blueprint == 'face' and 'mark' in request.endpoint %}active{% endif %}">
+        <span class="icon"><i class="fa-solid fa-camera"></i></span>
+        Mark Attendance
+      </a>
+
+      <a href="{{ url_for('attendance.list_attendance') }}"
+         class="nav-item {% if request.blueprint == 'attendance' %}active{% endif %}">
+        <span class="icon"><i class="fa-solid fa-calendar-check"></i></span>
+        Attendance
+      </a>
+
+      {% if current_user.is_admin %}
+      <div class="nav-section-label">Management</div>
+
+      <a href="{{ url_for('employees.list_employees') }}"
+         class="nav-item {% if request.blueprint == 'employees' %}active{% endif %}">
+        <span class="icon"><i class="fa-solid fa-users"></i></span>
+        Employees
+      </a>
+
+      <a href="{{ url_for('face.register_page') }}"
+         class="nav-item {% if request.endpoint == 'face.register_page' %}active{% endif %}">
+        <span class="icon"><i class="fa-solid fa-id-card"></i></span>
+        Face Registration
+      </a>
+
+      <a href="{{ url_for('reports.index') }}"
+         class="nav-item {% if request.blueprint == 'reports' %}active{% endif %}">
+        <span class="icon"><i class="fa-solid fa-chart-bar"></i></span>
+        Reports
+      </a>
+      {% endif %}
+
+      <div class="nav-section-label">Account</div>
+
+      <a href="{{ url_for('auth.logout') }}" class="nav-item">
+        <span class="icon"><i class="fa-solid fa-right-from-bracket"></i></span>
+        Logout
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar">
+          {% if current_user.profile_photo and current_user.profile_photo != 'default.png' %}
+            <img src="{{ url_for('static', filename='uploads/photos/' + current_user.profile_photo) }}" alt="">
+          {% else %}
+            {{ current_user.full_name[0].upper() }}
+          {% endif %}
+        </div>
+        <div class="user-info">
+          <div class="user-name">{{ current_user.full_name }}</div>
+          <div class="user-role">{{ current_user.role }}</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Overlay for mobile -->
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+  <!-- ── Main Content ────────────────────────────── -->
+  <main class="main-content">
+    <!-- Topbar -->
+    <header class="topbar">
+      <button class="btn-icon sidebar-toggle" onclick="toggleSidebar()" aria-label="Menu">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+
+      <div class="topbar-title">
+        {% block page_title %}
+          <span>Dashboard</span>
+          <small>Welcome back, {{ current_user.full_name.split()[0] }}!</small>
+        {% endblock %}
+      </div>
+
+      <div class="topbar-actions">
+        <!-- Live clock -->
+        <div id="liveClock" style="font-size:13px;color:var(--text-muted);font-family:var(--font-display);font-weight:600;"></div>
+
+        <!-- Dark mode toggle -->
+        <button class="btn-icon" onclick="toggleDarkMode()" id="darkModeBtn"
+                data-tooltip="Toggle dark/light mode">
+          <i class="fa-solid fa-moon" id="darkModeIcon"></i>
+        </button>
+
+        {% if current_user.is_admin %}
+        <a href="{{ url_for('employees.add_employee') }}" class="btn btn-primary btn-sm">
+          <i class="fa-solid fa-plus"></i> Add Employee
+        </a>
+        {% endif %}
+      </div>
+    </header>
+
+    <!-- Flash messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      <div class="flash-container" style="margin-top:16px;">
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">
+          <i class="fa-solid
+            {% if category == 'success' %}fa-circle-check
+            {% elif category == 'danger' %}fa-circle-xmark
+            {% elif category == 'warning' %}fa-triangle-exclamation
+            {% else %}fa-circle-info{% endif %}"></i>
+          {{ message }}
+          <button class="alert-close" onclick="this.parentElement.remove()">×</button>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+
+    <!-- Page content -->
+    <div class="page-content">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<!-- Main JS -->
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+{% block extra_scripts %}{% endblock %}
+
+<script>
+// Live clock
+function updateClock() {
+  const now = new Date();
+  document.getElementById('liveClock').textContent = now.toLocaleTimeString('en-US', {
+    hour: '2-digit', minute: '2-digit', second: '2-digit'
+  });
+}
+setInterval(updateClock, 1000);
+updateClock();
+</script>
+</body>
+</html>

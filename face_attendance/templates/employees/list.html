@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Employees{% endblock %}
+
+{% block page_title %}
+  <span>Employees</span>
+  <small>{{ employees.total }} staff members</small>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>Employee Management</h2>
+    <p>Manage your workforce — add, edit, and track employees</p>
+  </div>
+  {% if current_user.is_admin %}
+  <a href="{{ url_for('employees.add_employee') }}" class="btn btn-primary">
+    <i class="fa-solid fa-user-plus"></i> Add Employee
+  </a>
+  {% endif %}
+</div>
+
+<!-- Filter Bar -->
+<form class="filter-bar" method="GET">
+  <div class="filter-group">
+    <label>Search</label>
+    <input type="text" name="q" class="form-control" value="{{ q }}" placeholder="Search by name...">
+  </div>
+  <div class="filter-group" style="max-width:200px;">
+    <label>Department</label>
+    <select name="department" class="form-control">
+      <option value="">All departments</option>
+      {% for d in departments %}
+      <option value="{{ d }}" {% if d == selected_dept %}selected{% endif %}>{{ d }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div style="display:flex;gap:8px;align-items:flex-end;">
+    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+    <a href="{{ url_for('employees.list_employees') }}" class="btn btn-secondary">Reset</a>
+  </div>
+</form>
+
+<!-- Table -->
+<div class="card" style="padding:0;">
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>ID</th>
+          <th>Department</th>
+          <th>Contact</th>
+          <th>Face</th>
+          <th>Joined</th>
+          {% if current_user.is_admin %}<th>Actions</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for emp in employees.items %}
+        <tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div style="width:34px;height:34px;background:var(--teal-dim);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--teal);font-weight:700;font-size:13px;flex-shrink:0;">
+                {{ emp.user.full_name[0].upper() }}
+              </div>
+              <div>
+                <div style="font-weight:600;font-size:13px;">{{ emp.user.full_name }}</div>
+                <div style="font-size:11px;color:var(--text-muted);">{{ emp.user.email }}</div>
+              </div>
+            </div>
+          </td>
+          <td><span style="font-family:monospace;font-size:12px;background:var(--bg-elevated);padding:2px 8px;border-radius:4px;">{{ emp.emp_id }}</span></td>
+          <td>{{ emp.department }}</td>
+          <td style="font-size:12px;color:var(--text-muted);">{{ emp.phone or '—' }}</td>
+          <td>
+            {% if emp.face_encodings.count() >= 5 %}
+              <span class="badge badge-present"><i class="fa-solid fa-check"></i> Enrolled</span>
+            {% elif emp.face_encodings.count() > 0 %}
+              <span class="badge badge-late">{{ emp.face_encodings.count() }}/5</span>
+            {% else %}
+              <span class="badge badge-absent">Not enrolled</span>
+            {% endif %}
+          </td>
+          <td style="font-size:12px;color:var(--text-muted);">{{ emp.date_joined.strftime('%b %d, %Y') if emp.date_joined else '—' }}</td>
+          {% if current_user.is_admin %}
+          <td>
+            <div style="display:flex;gap:6px;">
+              <a href="{{ url_for('employees.edit_employee', emp_id=emp.id) }}"
+                 class="btn btn-secondary btn-sm" data-tooltip="Edit">
+                <i class="fa-solid fa-pen"></i>
+              </a>
+              <form method="POST" action="{{ url_for('employees.delete_employee', emp_id=emp.id) }}"
+                    onsubmit="return confirm('Deactivate {{ emp.user.full_name }}?')">
+                <button class="btn btn-danger btn-sm" data-tooltip="Deactivate">
+                  <i class="fa-solid fa-ban"></i>
+                </button>
+              </form>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7">
+            <div class="empty-state">
+              <div class="icon">👥</div>
+              <h3>No employees found</h3>
+              <p>Try adjusting your filters or add a new employee.</p>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if employees.pages > 1 %}
+  <div style="padding:16px 20px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border);">
+    <div style="font-size:13px;color:var(--text-muted);">
+      Showing {{ employees.per_page * (employees.page - 1) + 1 }}–{{ [employees.per_page * employees.page, employees.total] | min }} of {{ employees.total }}
+    </div>
+    <div class="pagination">
+      {% if employees.has_prev %}
+      <a href="{{ url_for('employees.list_employees', page=employees.prev_num, q=q, department=selected_dept) }}" class="page-btn">‹</a>
+      {% endif %}
+      {% for p in employees.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+        {% if p %}
+        <a href="{{ url_for('employees.list_employees', page=p, q=q, department=selected_dept) }}"
+           class="page-btn {% if p == employees.page %}active{% endif %}">{{ p }}</a>
+        {% else %}
+        <span class="page-btn" style="cursor:default;">…</span>
+        {% endif %}
+      {% endfor %}
+      {% if employees.has_next %}
+      <a href="{{ url_for('employees.list_employees', page=employees.next_num, q=q, department=selected_dept) }}" class="page-btn">›</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

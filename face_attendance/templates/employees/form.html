@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{{ action }} Employee{% endblock %}
+
+{% block page_title %}
+  <span>{{ action }} Employee</span>
+  <small>{% if employee %}{{ employee.emp_id }}{% else %}New staff member{% endif %}</small>
+{% endblock %}
+
+{% block content %}
+<div style="max-width:700px;margin:0 auto;">
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+      <div style="width:44px;height:44px;background:var(--teal-dim);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;color:var(--teal);font-size:20px;">
+        <i class="fa-solid fa-user-tie"></i>
+      </div>
+      <div>
+        <div class="card-title">{{ action }} Employee</div>
+        <div class="card-subtitle">Fill in the employee details below</div>
+      </div>
+    </div>
+
+    <form method="POST">
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Full Name *</label>
+          <input type="text" name="full_name" class="form-control"
+                 value="{{ employee.user.full_name if employee else '' }}"
+                 placeholder="John Smith" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address *</label>
+          <input type="email" name="email" class="form-control"
+                 value="{{ employee.user.email if employee else '' }}"
+                 placeholder="john@company.com" required>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Department *</label>
+          <select name="department" class="form-control" required>
+            <option value="">Select department</option>
+            {% for dept in ['Engineering', 'HR', 'Finance', 'Marketing', 'Operations', 'Sales', 'IT', 'Legal', 'Design', 'Management'] %}
+            <option value="{{ dept }}"
+              {% if employee and employee.department == dept %}selected{% endif %}>
+              {{ dept }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Designation</label>
+          <input type="text" name="designation" class="form-control"
+                 value="{{ employee.designation if employee else '' }}"
+                 placeholder="Software Engineer">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Phone Number</label>
+          <input type="text" name="phone" class="form-control"
+                 value="{{ employee.phone if employee else '' }}"
+                 placeholder="+1 234 567 8900">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date Joined</label>
+          <input type="date" name="date_joined" class="form-control"
+                 value="{{ employee.date_joined if employee else '' }}">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Address</label>
+        <textarea name="address" class="form-control" placeholder="Street, City, State, ZIP"
+                  rows="2">{{ employee.address if employee else '' }}</textarea>
+      </div>
+
+      {% if action == 'Add' %}
+      <div class="form-group">
+        <label class="form-label">Initial Password</label>
+        <input type="text" name="password" class="form-control"
+               value="Employee@123" placeholder="Temporary password">
+        <small style="font-size:12px;color:var(--text-muted);">Employee can change after first login</small>
+      </div>
+      {% endif %}
+
+      <div class="divider"></div>
+
+      <div style="display:flex;gap:12px;justify-content:flex-end;">
+        <a href="{{ url_for('employees.list_employees') }}" class="btn btn-secondary">
+          <i class="fa-solid fa-xmark"></i> Cancel
+        </a>
+        <button type="submit" class="btn btn-primary">
+          <i class="fa-solid fa-floppy-disk"></i> {{ 'Add Employee' if action == 'Add' else 'Save Changes' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
